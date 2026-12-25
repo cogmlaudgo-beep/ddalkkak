@@ -1,0 +1,1 @@
+{"name": "딸깍 역사 공부", "short_name": "딸깍 역사", "start_url": "./", "scope": "./", "display": "standalone", "background_color": "#211c17", "theme_color": "#211c17", "icons": [{"src": "icon180.png", "sizes": "180x180", "type": "image/png"}, {"src": "icon512.png", "sizes": "512x512", "type": "image/png"}]}
