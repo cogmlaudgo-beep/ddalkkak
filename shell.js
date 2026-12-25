@@ -25,7 +25,7 @@
   function runJs(t) { const s = document.createElement("script"); s.textContent = t; document.body.appendChild(s); }
   async function start() {
     const p = JSON.parse(await open("page"));
-    window.HGLOAD = async src => runJs(await open(src));
+    window.HGVER = meta.at; window.HGLOAD = async src => runJs(await open(src));
     $("lkcss").remove(); const c = document.createElement("style"); c.textContent = p.css; document.head.appendChild(c);
     document.body.innerHTML = p.body; runJs(p.js);
   }
@@ -34,6 +34,12 @@
     if (!("serviceWorker" in navigator)) return null;
     const had = !!navigator.serviceWorker.controller, reg = await navigator.serviceWorker.register("sw.js", { updateViaCache: "none" });
     if (had && reg.waiting) { await new Promise(ok => { navigator.serviceWorker.addEventListener("controllerchange", ok, { once: true }); reg.waiting.postMessage("go"); setTimeout(ok, 3000); }); location.reload(); await new Promise(() => {}); }
+    /* 앱을 끄지 않고 돌아왔을 때도 새 판을 찾고, 받아 둔 것이 있으면 첫 화면에서만 바꿔요(문제를 푸는 중에는 그대로) */
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState !== "visible") return;
+      if (reg.waiting && !window.PART_LOADED && document.querySelector(".lobby") && !document.getElementById("mvin")) { location.reload(); return; }
+      reg.update().catch(() => {});
+    });
     return reg;
   }
   const saved = () => Promise.race([navigator.serviceWorker.ready.then(() => true), new Promise(ok => setTimeout(() => ok(false), 90000))]);
