@@ -17,8 +17,11 @@
     const h = await crypto.subtle.importKey("raw", await crypto.subtle.deriveBits({ name: "ECDH", public: ep }, me, 256), "HKDF", false, ["deriveKey"]);
     return crypto.subtle.deriveKey({ name: "HKDF", hash: "SHA-256", salt: un(meta.eph), info: new TextEncoder().encode("ddalkkak") }, h, { name: "AES-GCM", length: 256 }, false, ["decrypt"]);
   }
+  /* 한글 자판으로 친 글자는 같은 자리의 영어로, 전각 글자는 보통 글자로 바꾸고 영어와 숫자만 남겨요 */
+  const KC = "r R rt s sw sg e E f fr fa fq ft fx fv fg a q Q qt t T d w W c z x v g k o i O j p u P h hk ho hl y n nj np nl b m ml l".split(" "), KI = "r R s e E f a q Q t T d w W c z x v g".split(" "), KF = ["", ..."r R rt s sw sg e f fr fa fq ft fx fv fg a q qt t T d w c z x v g".split(" ")];
+  const keys = t => [...String(t).normalize("NFKC").normalize("NFC")].map(c => { const n = c.charCodeAt(0), s = n - 0xAC00; if (n >= 0x3131 && n <= 0x3163) return KC[n - 0x3131]; if (n >= 0x1100 && n <= 0x1112) return KI[n - 0x1100]; if (n >= 0x1161 && n <= 0x1175) return KC[30 + n - 0x1161]; return s >= 0 && s < 11172 ? KI[s / 588 | 0] + KC[30 + ((s % 588) / 28 | 0)] + KF[s % 28] : c; }).join("").toLowerCase().replace(/[^a-z0-9]/g, "");
   async function derive(pw) {
-    const m = await crypto.subtle.importKey("raw", new TextEncoder().encode(pw.toLowerCase().replace(/[^a-z0-9]/g, "")), "PBKDF2", false, ["deriveBits"]);
+    const m = await crypto.subtle.importKey("raw", new TextEncoder().encode(keys(pw)), "PBKDF2", false, ["deriveBits"]);
     const k = await crypto.subtle.importKey("raw", await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: un(meta.salt), iterations: meta.n }, m, 256), "AES-GCM", false, ["decrypt"]);
     return crypto.subtle.decrypt({ name: "AES-GCM", iv: un(meta.iv) }, k, un(meta.box));
   }
@@ -44,13 +47,15 @@
   }
   const saved = () => Promise.race([navigator.serviceWorker.ready.then(() => true), new Promise(ok => setTimeout(() => ok(false), 90000))]);
   function ask(msg) {
-    $("lk").innerHTML = `<p>비밀번호를 한 번만 넣으면 이 기기에서는 다시 묻지 않아요.</p><form><input id="pw" type="password" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="비밀번호" placeholder="비밀번호"><button>열기</button></form><p class="m" role="status"></p>`;
+    $("lk").innerHTML = `<p>비밀번호를 한 번만 넣으면 이 기기에서는 다시 묻지 않아요.</p><form><input id="pw" type="password" autocomplete="current-password" autocapitalize="off" autocorrect="off" spellcheck="false" aria-label="비밀번호" placeholder="비밀번호"><button type="button" class="sub" aria-pressed="false">글자 보기</button><button>열기</button></form><p class="m" role="status"></p>`;
     say(msg || "");
+    const eye = document.querySelector("#lk .sub"); eye.addEventListener("click", () => { const on = $("pw").type === "password"; $("pw").type = on ? "text" : "password"; eye.textContent = on ? "글자 숨기기" : "글자 보기"; eye.setAttribute("aria-pressed", on); });
     document.querySelector("#lk form").addEventListener("submit", async e => {
-      e.preventDefault(); const v = $("pw").value; if (!v.trim()) return; const bt = document.querySelector("#lk form button"); bt.disabled = true; say("확인하는 중이에요…");
+      e.preventDefault(); const v = $("pw").value; if (!v.trim()) return; const bt = document.querySelector("#lk form button:not(.sub)"); bt.disabled = true; say("확인하는 중이에요…");
       let raw;
-      try { raw = await derive(v); key = await use(raw); }
-      catch (x) { key = null; bt.disabled = false; say("비밀번호가 맞지 않아요."); return; }
+      try { raw = await derive(v); }
+      catch (x) { bt.disabled = false; const n = keys(v).length; say(n === 16 ? "비밀번호가 맞지 않아요. '글자 보기'를 눌러 한 글자씩 견줘 보세요." : `비밀번호가 맞지 않아요. 줄표를 빼고 16글자인데 지금은 ${n}글자예요.`); return; }
+      try { key = await use(raw); } catch (x) { key = null; bt.disabled = false; say("비밀번호는 맞는데 열지 못했어요. 이 화면을 찍어 보내 주세요. (" + (x && x.name) + ")"); return; }
       try { localStorage.setItem(LK, JSON.stringify({ s: meta.salt, k: b64(raw) })); } catch (x) {}
       try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (x) {}
       say("인터넷 없이도 열리게 내려받는 중이에요…");
