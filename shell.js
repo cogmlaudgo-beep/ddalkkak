@@ -26,6 +26,12 @@
     return crypto.subtle.decrypt({ name: "AES-GCM", iv: un(meta.iv) }, k, un(meta.box));
   }
   function runJs(t) { const s = document.createElement("script"); s.textContent = t; document.body.appendChild(s); }
+  /* 그림: 볼 때 하나씩 받아 풀어요. 열쇠(HGIK)와 이름표(HGINS)는 잠긴 gi_*.js 안에 있어요 */
+  let ik = null;
+  window.HGIMG = async i => {
+    const u = new Uint8Array(await (await grab(`g/${HGINS[i]}.bin`)).arrayBuffer()); ik = ik || await crypto.subtle.importKey("raw", un(HGIK), "AES-GCM", false, ["decrypt"]);
+    return URL.createObjectURL(new Blob([await crypto.subtle.decrypt({ name: "AES-GCM", iv: u.subarray(0, 12) }, ik, u.subarray(12))], { type: "image/webp" }));
+  };
   async function start() {
     const p = JSON.parse(await open("page"));
     window.HGVER = meta.at; window.HGLOAD = async src => runJs(await open(src));
